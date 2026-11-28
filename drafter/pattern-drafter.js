@@ -2716,7 +2716,7 @@ function saveNow() {
   }
 }
 // the document changed: it has unsaved work, which goes to the autosave shortly
-function store() { window.patternWorkspace?.changed(); S.dirty = true; saveState(saveFailed ? "bad" : "pending", saveFailed ? document.getElementById("s-save").title : ""); clearTimeout(storeT); storeT = setTimeout(saveNow, 500); }
+function store() { globalThis.patternWorkspace?.changed(); S.dirty = true; saveState(saveFailed ? "bad" : "pending", saveFailed ? document.getElementById("s-save").title : ""); clearTimeout(storeT); storeT = setTimeout(saveNow, 500); }
 // the document is what its file holds (or is new and empty): there is nothing to recover
 function markClean() { S.dirty = false; dirtyMark(); saveNow(); }
 window.addEventListener("pagehide", () => { if (storeT) saveNow(); });
@@ -17700,7 +17700,7 @@ function modalKey(e) {
 function bootPieces() { return []; }
 // a new, empty document with every document setting at its default (the view, the preferences and the avatar are not the document's)
 function blankDoc() {
-  window.patternWorkspace?.newProject();
+  globalThis.patternWorkspace?.newProject();
   NEWER = null;                                              // (run 16)
   S.known3 = null; S.home3 = null;
   S.render = null; S.renderSet = false; S.histOn = histNewOn(); S.hgroups = []; S.pieces = []; S.seams = []; S.stitches = []; S.puckers = []; S.lineLinks = []; S.selMore = []; S.guides = []; S.measures = []; S.tacks = []; S.buttons = []; S.pipings = []; S.bindings = []; S.glues = []; S.lacings = []; S.colorways = null; S.laceDraft = null; S.selTrim = null; S.images = []; S.backdrop = null; S.avedit = normAvEdit(null); S.bgMode = null; S.lights = [];
@@ -23442,7 +23442,7 @@ function openLoaded(name, d, path, sure) {
     const n = S.undo.length + S.redo.length;
     // (Round r32) in a browser, what of it only the desktop app runs, in the same line (browserHeld())
     const held = browserHeld(), heldText = held.length ? ". Only in the desktop app: " + held.join(", ") + ". The file keeps its own settings." : "";
-    window.patternWorkspace?.newProject();
+    globalThis.patternWorkspace?.newProject();
     toast("Opened " + name + (n ? " with " + n + (n === 1 ? " history step" : " history steps") : "") + curveNote() + heldText + (cardHeld() && " " + cardHeld()), curveNote() || heldText || cardHeld() ? 10000 : undefined);      // (1.0.0-beta.3: and a render larger than this graphics card draws)
     if (DESK) setFile(path);
     avatarCheck();
@@ -42549,7 +42549,7 @@ function showDoc() {
   if (typeof garmentChanged === "function") garmentChanged();
 }
 // The WebOS mount calls the same reader, writer and editor transactions as File.
-if (document.documentElement.dataset.editor === "sewing-pattern-drafter") {
+if (document.documentElement?.dataset?.editor === "sewing-pattern-drafter") {
   let revision = 0, identity = 0, request = "", afterSave, printFile;
   window.patternWorkspace = {
     changed() { revision++; },
