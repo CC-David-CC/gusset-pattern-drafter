@@ -2716,7 +2716,7 @@ function saveNow() {
   }
 }
 // the document changed: it has unsaved work, which goes to the autosave shortly
-function store() { S.dirty = true; saveState(saveFailed ? "bad" : "pending", saveFailed ? document.getElementById("s-save").title : ""); clearTimeout(storeT); storeT = setTimeout(saveNow, 500); }
+function store() { window.patternWorkspace?.changed(); S.dirty = true; saveState(saveFailed ? "bad" : "pending", saveFailed ? document.getElementById("s-save").title : ""); clearTimeout(storeT); storeT = setTimeout(saveNow, 500); }
 // the document is what its file holds (or is new and empty): there is nothing to recover
 function markClean() { S.dirty = false; dirtyMark(); saveNow(); }
 window.addEventListener("pagehide", () => { if (storeT) saveNow(); });
@@ -10586,7 +10586,7 @@ function printDialog(at) {
     S.print = normPrint(st); savePrint(); sum();
   };
   dlg.querySelector("#pr-go").onclick = () => { const job = printJob(); if (!job) return toast("Nothing to print"); runPrint(job.html, job.plan); };
-  dlg.querySelector("#pr-save").onclick = () => { const job = printJob(); if (!job) return toast("Nothing to print"); dl("pattern-print.html", job.html, "text/html", () => toast("Open the saved file in a browser and print it at 100 %")); };
+  dlg.querySelector("#pr-save").onclick = () => { const job = printJob(); if (!job) return toast("Nothing to print"); if (window.patternWorkspace) return window.patternWorkspace.exportPrint(job.html); dl("pattern-print.html", job.html, "text/html", () => toast("Open the saved file in a browser and print it at 100 %")); };
   dlg.querySelector("#pr-reset").onclick = () => { S.print = printDefault(); savePrint(); printDialog(at); };
   dlg.querySelector("#dlg-x").onclick = hideDlg;
   dlgEsc = (e) => { if (e.key === "Escape") { e.stopPropagation(); hideDlg(); } };
@@ -17700,6 +17700,7 @@ function modalKey(e) {
 function bootPieces() { return []; }
 // a new, empty document with every document setting at its default (the view, the preferences and the avatar are not the document's)
 function blankDoc() {
+  window.patternWorkspace?.newProject();
   NEWER = null;                                              // (run 16)
   S.known3 = null; S.home3 = null;
   S.render = null; S.renderSet = false; S.histOn = histNewOn(); S.hgroups = []; S.pieces = []; S.seams = []; S.stitches = []; S.puckers = []; S.lineLinks = []; S.selMore = []; S.guides = []; S.measures = []; S.tacks = []; S.buttons = []; S.pipings = []; S.bindings = []; S.glues = []; S.lacings = []; S.colorways = null; S.laceDraft = null; S.selTrim = null; S.images = []; S.backdrop = null; S.avedit = normAvEdit(null); S.bgMode = null; S.lights = [];
@@ -22447,7 +22448,8 @@ function setFile(path) {
 }
 // then (optional): what to do once it is saved (not run if a Save As dialog is cancelled or the save fails)
 function saveDoc(as, then) {
-  if (!as && newerSaveAsk(then)) return;                     // (run 16) a file from a newer version: asked once first
+  if (!as && newerSaveAsk(then)) return;
+  if (window.patternWorkspace) return window.patternWorkspace.requestSave(as, then);                     // (run 16) a file from a newer version: asked once first
   let files;
   try { files = pdraftFiles(); } catch (e) { return toast("Couldn't save: " + deskErr(e), 6000); }
   zipPack(files, (bytes) => {
@@ -23440,11 +23442,13 @@ function openLoaded(name, d, path, sure) {
     const n = S.undo.length + S.redo.length;
     // (Round r32) in a browser, what of it only the desktop app runs, in the same line (browserHeld())
     const held = browserHeld(), heldText = held.length ? ". Only in the desktop app: " + held.join(", ") + ". The file keeps its own settings." : "";
+    window.patternWorkspace?.newProject();
     toast("Opened " + name + (n ? " with " + n + (n === 1 ? " history step" : " history steps") : "") + curveNote() + heldText + (cardHeld() && " " + cardHeld()), curveNote() || heldText || cardHeld() ? 10000 : undefined);      // (1.0.0-beta.3: and a render larger than this graphics card draws)
     if (DESK) setFile(path);
     avatarCheck();
     try { grainOffer(name, d.v || 0); } catch (e) { console.error(e); }      // (r25 follow-up) a file from before version 25 with imported grainlines: never in the way of opening it
     try { newerCheck(name); } catch (e) { NEWER = null; NEWER_IN = null; console.error(e); }      // (run 16) a file from a newer version: said, and kept where it can be
+    return true;
   } catch (err) {
     NEWER_IN = null;
     // back to the document that was open
@@ -23462,7 +23466,7 @@ function curveNote() {
 // a file as the desktop shell hands it over: a version 12 file as bytes (data), anything else as text
 const openGot = (f) => (f.data ? openFile(f.name, new Uint8Array(toBuffer(f.data)), f.path) : openText(f.name, f.text, f.path));
 const deskOpen = (job) => job.then((f) => { if (f) openGot(f); }).catch((e) => toast("Couldn't open: " + deskErr(e), 6000));
-function openDoc() { if (DESK) deskOpen(DESK.open()); else document.getElementById("file").click(); }
+function openDoc() { if (window.patternWorkspace) return window.patternWorkspace.requestOpen(); if (DESK) deskOpen(DESK.open()); else document.getElementById("file").click(); }
 // desktop only: the files opened or saved lately, newest first
 function showRecentMenu(x, y) {
   DESK.recent().then((list) => {
@@ -42543,6 +42547,52 @@ function showDoc() {
   resize(); fitAll(); setTool("edit_pattern"); ui();
   if (typeof avEditSync === "function") avEditSync();           // (Round r18) the document's own avatar edits on the avatar
   if (typeof garmentChanged === "function") garmentChanged();
+}
+// The WebOS mount calls the same reader, writer and editor transactions as File.
+if (document.documentElement.dataset.editor === "sewing-pattern-drafter") {
+  let revision = 0, identity = 0, request = "", afterSave, printFile;
+  window.patternWorkspace = {
+    changed() { revision++; },
+    newProject() { identity++; revision++; },
+    requestSave(as, then) { request = as ? "save-as" : "save"; afterSave = then; },
+    requestOpen() { request = "open"; },
+    exportPrint(html) {
+      printFile = {name:"pattern-print.html", bytes:new TextEncoder().encode(html)};
+      request = "export";
+    },
+  };
+  window.wasmBindings = {
+    workspace_ready: () => document.readyState === "complete" && recoverPending !== "reading",
+    project_identity: () => identity,
+    project_dirty: () => S.dirty,
+    take_file_request() { const next = request; request = ""; return next; },
+    take_print_file: () => printFile,
+    open_project(name, bytes) {
+      return new Promise((resolve, reject) => readDocBytes(name, bytes, (error, doc) => {
+        if (error) reject(new Error(error));
+        else resolve(openLoaded(name, doc, null, true) === true);
+      }));
+    },
+    project_snapshot() {
+      const snapshotRevision = String(revision);
+      return new Promise(resolve => zipPack(pdraftFiles(), bytes => resolve({bytes, revision:snapshotRevision})));
+    },
+    project_saved(saved, name) {
+      if (saved !== String(revision)) return false;
+      markClean();
+      setFile(name);
+      const next = afterSave;
+      afterSave = undefined;
+      if (typeof next === "function") next();
+      return true;
+    },
+    cancel_file_request() { afterSave = undefined; },
+  };
+  const inspector = document.getElementById("workspace-inspector");
+  inspector.onclick = () => {
+    const shown = document.body.classList.toggle("workspace-show-inspector");
+    inspector.setAttribute("aria-expanded", String(shown));
+  };
 }
 (() => {
   S.show = loadView(); S.sewCheck = loadSewCheck(); S.ui = loadUI(); S.prefs = loadPrefs(); applyPrefs();
