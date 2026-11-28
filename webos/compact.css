@@ -14,3 +14,5 @@
   }
   #dlg { max-width: 100vw; max-height: 95vh; overflow: auto; }
 }
+/* Keep touch drags on the drafting canvas, including in landscape. */
+#c, #lc { touch-action: none; }
