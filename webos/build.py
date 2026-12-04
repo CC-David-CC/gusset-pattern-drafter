@@ -41,6 +41,13 @@ for item in git("ls-tree", "-r", "--name-only", commit, "drafter").decode().spli
     if name.startswith(("assets/brand/", "tests/")) or name == "splash.html":
         continue
     data = source(item)
+    if name == "config.js":
+        config = data.decode()
+        for field in ("feedbackUrl", "downloadUrl"):
+            config, count = re.subn(rf'({field}: )"[^"]+"', r'\1""', config)
+            if count != 1:
+                raise ValueError("Review the hosted configuration for " + field)
+        data = config.encode()
     if name == "pattern-drafter.html":
         name = "index.html"
         html = data.decode().replace("Gusset – Pattern Drafter", "Sewing Pattern Drafter")

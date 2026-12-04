@@ -17494,7 +17494,7 @@ const lockLine = (text) => (DESK ? "" : '<div class="hint locked">' + LOCK_SVG +
 const resLockHint = () => lockLine("Under " + BROWSER_LIMIT.res + " mm: only in the desktop app.");
 /* (Round r32) What a browser asks for that is the desktop app's only: a short box, the lock, why, and the way to the download page. Returns true */
 function deskOnly(what) {
-  askModal("Only in the desktop app", '<p class="locked">' + LOCK_SVG + " <b>" + esc(what) + "</b></p><p>Only in the desktop app: this is too heavy for a browser and could crash the tab. The desktop app is free:</p>",
+  askModal("Only in the desktop app", '<p class="locked">' + LOCK_SVG + " <b>" + esc(what) + "</b></p><p>Only in the desktop app: this is too heavy for a browser and could crash the tab." + (DOWNLOAD_URL ? " The desktop app is free:" : "") + "</p>",
     [...(DOWNLOAD_URL ? [{ k: "get", n: "Get the Desktop App", primary: true, f: () => window.open(DOWNLOAD_URL, "_blank", "noopener") }] : []), { k: "ok", n: "OK", esc: true, f: () => {} }]);
   return true;
 }
@@ -17592,7 +17592,7 @@ function welcomeDialog(once) {
     (/beta|alpha|rc/i.test(APP_VERSION) ? "This is an <b>early test version</b>: some things are missing and some will go wrong. " : "") +
     "<b>Save your work often.</b> Unsaved work is kept for recovery after a crash, but don't count on it." +
     "<br><br>Six things to try:<ol class=\"welcome\">" + tries.map(t => "<li>" + t + "</li>").join("") + "</ol>" +
-    "Something wrong or missing? Help \u25b8 Send Feedback." +
+    (FEEDBACK_URL ? "Something wrong or missing? Help \u25b8 Send Feedback." : "To save diagnostic information, choose Help \u25b8 Save Bug Report.") +
     '<label class="mcheck"><input type="checkbox" id="wl-off"' + (once ? "" : " checked") + '> Don\u2019t show this again at the start</label>', [
     { k: "start", n: "Start Drafting", primary: true, esc: true, f: () => welcomeDone(off) },
     ...(shippedExamples().length ? [{ k: "example", n: "Open an Example", f: () => { welcomeDone(off); openExample(shippedExamples()[0], true); } }] : [])], { wide: true });
@@ -23439,10 +23439,10 @@ function openLoaded(name, d, path, sure) {
     histTake(histUnpack(d.history, d.v, d.histCloth || null));      // (Round H1 / 1: the tree, with the cloth of its Save States and branch points)
     S.sel = []; S.selPt = S.selSeg = S.selInt = -1; S.selMore = []; S.hover = null; S.draft = null;
     commit(); fitAll(); markClean();
+    globalThis.patternWorkspace?.newProject();
     const n = S.undo.length + S.redo.length;
     // (Round r32) in a browser, what of it only the desktop app runs, in the same line (browserHeld())
     const held = browserHeld(), heldText = held.length ? ". Only in the desktop app: " + held.join(", ") + ". The file keeps its own settings." : "";
-    globalThis.patternWorkspace?.newProject();
     toast("Opened " + name + (n ? " with " + n + (n === 1 ? " history step" : " history steps") : "") + curveNote() + heldText + (cardHeld() && " " + cardHeld()), curveNote() || heldText || cardHeld() ? 10000 : undefined);      // (1.0.0-beta.3: and a render larger than this graphics card draws)
     if (DESK) setFile(path);
     avatarCheck();
@@ -29852,7 +29852,7 @@ const MENUS = {
     { n: "Windows Half and Half", f: () => setSplit(0.5, true) }, { sep: 1 }, { n: "Keyboard Shortcuts\u2026", f: shortcutsDialog }],
   help: () => [{ n: "Keyboard Shortcuts\u2026", f: shortcutsDialog }, { n: "Show Tool Hints", on: !!S.prefs.showHints, f: () => setPrefs({ showHints: !S.prefs.showHints }) },      /* (Round FIX-4b / A, beta.8 gate G6: the greyed "What each tool does: …" row did nothing; this is what it meant, the bottom line's hints) */ { n: "Welcome\u2026", f: () => welcomeDialog(false) }, { sep: 1 },
     ...(DESK && DESK.updates ? [{ n: "Check for Updates\u2026", f: () => checkUpdates(true) }] : []),       // (Round r24) the desktop app's only
-    { n: "Send Feedback\u2026", f: sendFeedback }, { n: "Save Bug Report\u2026", f: saveBugReport }, { sep: 1 }, { n: "About\u2026", f: aboutDialog }],
+    ...(FEEDBACK_URL ? [{ n: "Send Feedback\u2026", f: sendFeedback }] : []), { n: "Save Bug Report\u2026", f: saveBugReport }, { sep: 1 }, { n: "About\u2026", f: aboutDialog }],
 };
 function buildMenubar() {
   const bar = document.getElementById("menubar");
